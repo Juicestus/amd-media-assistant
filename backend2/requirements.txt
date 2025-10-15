@@ -8,3 +8,4 @@ azure-cognitiveservices-speech
 python-dotenv
 google-genai
 playwright
+apscheduler

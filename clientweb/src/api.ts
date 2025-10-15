@@ -1,7 +1,7 @@
 import { Article, ArticleDirectory } from "./data";
 
-// const base = "http://localhost:7071/api/";   // dev
-const base = "https://help-amd-backend.azurewebsites.net/api/"; // prod
+const base = "http://localhost:7071/api/";   // dev
+// const base = "https://help-amd-backend.azurewebsites.net/api/"; // prod
 
 const corsHeaders = {
     "Content-Type": "application/json",

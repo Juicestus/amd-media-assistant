@@ -36,6 +36,10 @@ async def process_article(article, ctx):
     if not scraped or not scraped.get("content") or len(scraped['content']) == 0:
         print(log + f"Still no content for {url}")
         return False
+    
+    if  len(scraped['content']) < 500:
+        print(log + f"Content length too short")
+        return False
 
     try:
         ctx.articles_container.upsert_item(scraped)
@@ -48,7 +52,7 @@ async def process_article(article, ctx):
             tts_file = f"{scraped['id']}-{suffix}.wav"
             await generate_tts(text, tts_file)
             await upload_tts(tts_file)
-            remove_file(tts_file)
+            await remove_file(tts_file)
         print(log + "TTS done.")
     except Exception as e:
         print(log + f"TTS error for {url}: {e}")
@@ -57,11 +61,12 @@ async def process_article(article, ctx):
     return True
 
 
-async def scrape_directories(ctx, max_links=10):
+async def process_directories(ctx, max_links=10):
+    logp = '[Process Directories]'
     try:
         directories = list(ctx.directories_container.read_all_items())
     except Exception as e:
-        print(f"Error reading directories: {e}")
+        print(logp + f"Error reading directories: {e}")
         return []
 
     new_articles = []
@@ -85,10 +90,10 @@ async def scrape_directories(ctx, max_links=10):
                 ctx.articles_container.upsert_item(article)
                 new_articles.append(article)
         except Exception as e:
-            print(f"Error scraping {url}: {e}")
+            print(logp + f"Error scraping {url}: {e}")
             traceback.print_exc()
 
-    print(f"Added {len(new_articles)} new empty articles.")
+    print(logp + f"Added {len(new_articles)} new empty articles.")
     return new_articles
 
 
@@ -96,9 +101,9 @@ async def scrape_directories(ctx, max_links=10):
 # Main scrape loop
 # ------------------------
 
-async def run_scrape_job(ctx, min_articles=50, sleep_seconds=60):
+async def run_scrape_job(ctx, min_articles=60, sleep_seconds=60):
     """Main continuous scrape loop."""
-    logp = '[Scrape]'
+    logp = '[Process]'
     while True:
         try:
             # 1. Get all articles
@@ -110,12 +115,12 @@ async def run_scrape_job(ctx, min_articles=50, sleep_seconds=60):
             recent = [a for a in all_articles if a.get("timestamp", 0) >= one_day_ago_ms]
             empty = [a for a in recent if not a.get("title")]
 
-            print(f"\nRecent: {len(recent)} | Empty: {len(empty)}")
+            print(logp + f"All: {len(all_articles)} | Recent: {len(recent)} | Empty: {len(empty)}")
 
             # 3. If not enough recent articles, fetch new ones
             if len(recent) < min_articles:
                 print(logp + "Not enough recent articles -> scraping directories...")
-                await scrape_directories(ctx)
+                await process_directories(ctx)
                 continue  # Immediately restart loop to refresh state
 
             # 4. Fill empty ones
@@ -124,14 +129,14 @@ async def run_scrape_job(ctx, min_articles=50, sleep_seconds=60):
                 success = await process_article(art, ctx)
                 empty.remove(art)
                 if not success:
-                    print("Skipping failed article.")
+                    print(logp + "Skipping failed article.")
                 await asyncio.sleep(2)  # small delay to avoid hammering
 
             print(f"All recent articles filled. Sleeping for {sleep_seconds}s...\n")
             await asyncio.sleep(sleep_seconds)
 
         except Exception as e:
-            print(f"Main loop error: {e}")
+            print(logp + f"Main loop error: {e}")
             traceback.print_exc()
             await asyncio.sleep(10)  # recover after crash delay
 
