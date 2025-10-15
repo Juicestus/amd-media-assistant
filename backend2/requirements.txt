@@ -1,0 +1,10 @@
+flask
+gunicorn
+azure-cosmos
+python-dotenv
+flask-cors
+azure-storage-blob
+azure-cognitiveservices-speech
+python-dotenv
+google-genai
+playwright
